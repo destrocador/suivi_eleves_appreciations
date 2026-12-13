@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <!-- Politique de sécurité stricte : bloque toute requête réseau sortante au niveau du navigateur -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self';">
+  <title>Suivi de Classe &amp; Appréciations Collège • Pronote</title>
+  <!-- PWA & iPadOS / iOS (épinglage écran d'accueil depuis GitHub Pages) -->
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Suivi &amp; Bulletins">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- EN-TÊTE -->
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">✦</div>
+        <div>
+          <h1>Suivi de Classe &amp; Appréciations • Pronote</h1>
+          <div class="brand-sub">Suivi de séance, Cahier de bord, Technologie &amp; Professeur Principal</div>
+        </div>
+        <span class="security-badge" title="Aucune connexion Internet utilisée. Politique CSP connect-src 'none' active.">
+          🔒 100 % Local • Hors-ligne • RGPD
+        </span>
+      </div>
+
+      <div class="header-controls">
+        <div class="toolbar-group">
+          <span class="toolbar-label">Ton :</span>
+          <select id="global-tone" aria-label="Ton des appréciations">
+            <option value="bienveillant">Bienveillant</option>
+            <option value="equilibre" selected>Équilibré</option>
+            <option value="encourageant">Encourageant</option>
+            <option value="exigeant">Exigeant</option>
+          </select>
+        </div>
+
+        <div class="toolbar-group">
+          <span class="toolbar-label">Style :</span>
+          <select id="global-address-style" aria-label="Style d’adresse des appréciations" title="Alterne naturellement entre impersonnel, prénom, vouvoiement et tutoiement, ou fixe un style précis">
+            <option value="mixte" selected>Varié (prénom parfois)</option>
+            <option value="prenom">Avec prénom</option>
+            <option value="impersonnel">Impersonnel</option>
+            <option value="vouvoiement">Vouvoiement</option>
+            <option value="tutoiement">Tutoiement</option>
+          </select>
+        </div>
+
+        <div class="toolbar-group">
+          <span class="toolbar-label">Période :</span>
+          <select id="global-period" aria-label="Période scolaire">
+            <option value="Trimestre 1">Trimestre 1</option>
+            <option value="Trimestre 2">Trimestre 2</option>
+            <option value="Trimestre 3">Trimestre 3</option>
+            <option value="Semestre 1">Semestre 1</option>
+            <option value="Semestre 2">Semestre 2</option>
+          </select>
+        </div>
+
+        <button type="button" id="btn-link-file" class="btn-accent" title="Lier un fichier JSON unique (ex. dans Nuage Apps.education.fr ou OneDrive) pour enregistrer automatiquement sans re-télécharger">🔗 Fichier local</button>
+        <span id="linked-file-badge" class="linked-file-pill" style="display:none;"></span>
+        <button type="button" id="btn-export-session" title="Enregistrer toutes vos classes, séances et appréciations dans un fichier local (.json)">💾 Sauvegarder</button>
+        <button type="button" id="btn-import-session" title="Ouvrir une sauvegarde unifiée ou une ancienne sauvegarde Suivi classe (.json)">📂 Ouvrir</button>
+        <input type="file" id="input-session-file" accept=".json" hidden>
+        <button type="button" id="btn-open-settings" title="Seuils de mentions et confidentialité">⚙️ Réglages</button>
+        <button type="button" id="btn-wipe-rgpd" class="btn-danger-outline" title="Effacer immédiatement toutes les données élèves de ce navigateur">🗑️ Effacer (RGPD)</button>
+      </div>
+    </div>
+
+    <!-- ONGLETS DES 5 MODULES UNIFIÉS -->
+    <nav class="nav-tabs" role="tablist">
+      <button type="button" class="nav-tab active" data-tab="suivi-classe" role="tab">
+        📋 1. Suivi &amp; Cahier de bord <span class="tab-count" id="count-suivi-eleves">0</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="techno-eleves" role="tab">
+        ⚙️ 2. Technologie — Élèves <span class="tab-count" id="count-techno-eleves">0</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="techno-classe" role="tab">
+        🏫 3. Technologie — Classe
+      </button>
+      <button type="button" class="nav-tab" data-tab="pp-eleves" role="tab">
+        📄 4. PP — Synthèses élèves (PDF) <span class="tab-count" id="count-pp-eleves">0</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="pp-classe" role="tab">
+        🎓 5. PP — Synthèse &amp; Conseil
+      </button>
+    </nav>
+  </header>
+
+  <main class="app-main">
+    <!-- ==================== MODULE 0 : SUIVI DE SÉANCE & CAHIER DE BORD ==================== -->
+    <section id="panel-suivi-classe" class="panel active">
+      <!-- Sélecteur de classe partagé + gestion -->
+      <div class="card">
+        <div class="card-header" style="margin-bottom:0;">
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <span class="toolbar-label">Classe :</span>
+              <select id="suivi-class-select"></select>
+              <select id="suivi-level-select" title="Niveau de la classe">
+                <option value="6e">6ème</option>
+                <option value="5e">5ème</option>
+                <option value="4e">4ème</option>
+                <option value="3e">3ème (DNB)</option>
+              </select>
+            </div>
+            <button type="button" id="btn-suivi-manage-classes" class="btn-sm" title="Créer, trier, dupliquer les séquences, transférer des élèves ou importer une liste Pronote">👥 Gérer classes, élèves &amp; séquences</button>
+            <button type="button" id="btn-suivi-import-roster" class="btn-sm btn-primary" title="Importer un CSV/Excel Pronote multi-classes (Nom, Prénom, Classe, Sexe)">📥 Importer liste Pronote (CSV/Excel)</button>
+            <input type="file" id="input-suivi-roster" accept=".csv,.xlsx,.txt,.tsv" hidden>
+            <button type="button" id="btn-suivi-import-legacy" class="btn-sm" title="Importer une ancienne sauvegarde JSON de Suivi classe (classes, élèves, pastilles, séances, bilans)">📋 Importer ancienne sauvegarde Suivi (.json)</button>
+            <input type="file" id="input-suivi-legacy" accept=".json" hidden>
+          </div>
+          <div class="toolbar">
+            <button type="button" id="btn-suivi-goto-techno" class="btn-sm btn-accent" title="Aller directement rédiger les appréciations Technologie pour cette classe">⚙️ Rédiger les appréciations →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bandeau permanent Dernier arrêt de cours -->
+      <div class="last-stop-banner" id="suivi-last-stop-banner">
+        <div style="flex:1;min-width:240px;">
+          <div class="last-stop-meta">
+            <span class="last-stop-badge">🕒 Dernier arrêt de cours</span>
+            <span id="suivi-banner-date"></span>
+            <span id="suivi-banner-chapter" class="last-stop-chapter" style="display:none;"></span>
+          </div>
+          <div id="suivi-banner-stop" class="last-stop-text">Aucune séance enregistrée pour cette classe.</div>
+          <div id="suivi-banner-hw-wrap" class="last-stop-hw" style="display:none;">
+            <strong>Devoirs :</strong> <span id="suivi-banner-hw"></span>
+          </div>
+        </div>
+        <button type="button" id="btn-suivi-quick-stop" style="background:#fff;color:#3730a3;border-color:#fff;font-weight:700;padding:10px 16px;">+ Noter l’arrêt du jour</button>
+      </div>
+
+      <!-- Sous-onglets Suivi -->
+      <div class="suivi-subtabs" role="tablist">
+        <button type="button" class="suivi-subtab active" data-subtab="students">✅ Suivi Rapide (en cours) <span class="tab-count" id="suivi-sub-students-count">0</span></button>
+        <button type="button" class="suivi-subtab" data-subtab="logbook">📖 Cahier de Bord <span class="tab-count" id="suivi-sub-sessions-count">0</span></button>
+        <button type="button" class="suivi-subtab" data-subtab="term">📊 Bilan Trimestriel → Bulletins <span class="tab-count" id="suivi-sub-term-badge">T1</span></button>
+      </div>
+
+      <!-- SOUS-ONGLET A : SUIVI RAPIDE -->
+      <div id="suivi-sub-students" class="suivi-subpanel active">
+        <div class="card">
+          <div class="card-header" style="margin-bottom:0;">
+            <div class="toolbar">
+              <input type="text" id="suivi-student-search" placeholder="Filtrer un élève..." style="width:200px;">
+              <span id="suivi-eval-summary" class="muted" style="font-weight:600;">0 / 0 évalué(s)</span>
+              <span class="muted">• <strong style="color:#dc2626;">●</strong> Insuff. / Trop • <strong style="color:#d97706;">●</strong> Normal / Occas. • <strong style="color:#16a34a;">●</strong> Fort / Absent</span>
+            </div>
+            <div class="toolbar">
+              <button type="button" id="btn-suivi-archive-session" class="btn-accent" title="Cumule les pastilles de cette séance dans le bilan du trimestre, met à jour les appréciations Technologie et remet les pastilles à zéro">📦 Archiver la séance (<span id="suivi-archive-term-label">T1</span>)</button>
+              <button type="button" id="btn-suivi-reset-dots" class="btn-sm" title="Remet les pastilles de la séance à zéro sans les archiver (conserve les remarques)">↻ Réinitialiser pastilles</button>
+            </div>
+          </div>
+        </div>
+        <div id="suivi-students-grid" class="suivi-grid"></div>
+      </div>
+
+      <!-- SOUS-ONGLET B : CAHIER DE BORD -->
+      <div id="suivi-sub-logbook" class="suivi-subpanel">
+        <div class="logbook-layout">
+          <div class="card">
+            <div class="card-header">
+              <h2 id="suivi-session-form-title" class="card-title">Enregistrer une séance</h2>
+              <button type="button" id="btn-suivi-cancel-edit" class="btn-xs" style="display:none;">Annuler la modification</button>
+            </div>
+            <form id="suivi-session-form" style="display:flex;flex-direction:column;gap:12px;">
+              <input type="hidden" id="suivi-session-edit-id" value="">
+              <div class="form-grid" style="grid-template-columns:1fr 1fr;">
+                <div class="form-field">
+                  <label for="suivi-session-date">Date</label>
+                  <input type="date" id="suivi-session-date" required style="padding:6px 9px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:inherit;">
+                </div>
+                <div class="form-field">
+                  <label for="suivi-session-chapter">Séquence / Chapitre</label>
+                  <input type="text" id="suivi-session-chapter" list="suivi-chapters-datalist" placeholder="Ex. Séq. 2 — Robotique" autocomplete="off">
+                  <datalist id="suivi-chapters-datalist"></datalist>
+                </div>
+              </div>
+              <div id="suivi-quick-chapters-wrap" style="display:none;">
+                <div class="muted" style="margin-bottom:5px;">Séquences de la classe (clic rapide) :</div>
+                <div id="suivi-quick-chapters" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+              </div>
+              <div class="form-field">
+                <label for="suivi-session-stop">Où je me suis arrêté précisément *</label>
+                <textarea id="suivi-session-stop" rows="4" required placeholder="Ex. Revue de projet terminée pour les îlots 1 à 4. Reste à valider les schémas des îlots 5 et 6."></textarea>
+              </div>
+              <div class="form-field">
+                <label for="suivi-session-homework">Travail à faire / Devoirs (optionnel)</label>
+                <input type="text" id="suivi-session-homework" placeholder="Ex. Finir la fiche d’activité pour jeudi">
+              </div>
+              <button type="submit" id="btn-suivi-save-session" class="btn-primary" style="justify-content:center;padding:10px;">💾 Enregistrer la séance</button>
+            </form>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="card-header" style="margin-bottom:0;">
+                <div>
+                  <h2 class="card-title">Historique des séances</h2>
+                  <div class="muted">Du plus récent au plus ancien</div>
+                </div>
+                <input type="text" id="suivi-session-search" placeholder="Filtrer par chapitre ou mot-clé..." style="width:230px;">
+              </div>
+            </div>
+            <div id="suivi-sessions-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SOUS-ONGLET C : BILAN TRIMESTRIEL -->
+      <div id="suivi-sub-term" class="suivi-subpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Bilan trimestriel — <span id="suivi-bilan-title">Trimestre 1</span></h2>
+              <div id="suivi-bilan-stats" class="muted">Synthèse automatique des séances archivées, prête pour vos appréciations Technologie.</div>
+            </div>
+            <div class="toolbar">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;cursor:pointer;">
+                <input type="checkbox" id="suivi-bilan-include-current" checked> Inclure aussi la séance en cours
+              </label>
+              <button type="button" id="btn-suivi-apply-to-bulletins" class="btn-primary">⚡ Appliquer aux appréciations Technologie</button>
+              <button type="button" id="btn-suivi-reset-term" class="btn-sm btn-danger-outline">Réinitialiser ce trimestre</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="bilan-table">
+              <thead>
+                <tr>
+                  <th>Élève</th>
+                  <th>Séances</th>
+                  <th>Bavardages (Bulletin)</th>
+                  <th>Implication (Bulletin)</th>
+                  <th>Participation (Bulletin)</th>
+                  <th>Remarque libre</th>
+                </tr>
+              </thead>
+              <tbody id="suivi-bilan-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 1 : TECHNOLOGIE ÉLÈVES ==================== -->
+    <section id="panel-techno-eleves" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <span class="toolbar-label">Classe :</span>
+              <select id="techno-class-select"></select>
+              <select id="techno-level-select" title="Niveau de la classe (détecté automatiquement depuis le nom du fichier, ex. 1T_3A_Notes.xlsx)">
+                <option value="6e">6ème</option>
+                <option value="5e">5ème</option>
+                <option value="4e">4ème</option>
+                <option value="3e">3ème (DNB)</option>
+              </select>
+            </div>
+            <button type="button" id="btn-new-techno-class" class="btn-sm">+ Nouvelle classe</button>
+            <button type="button" id="btn-delete-techno-class" class="btn-sm btn-danger-outline">Supprimer classe</button>
+          </div>
+
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <span class="toolbar-label">Limite car. :</span>
+              <input type="number" id="limit-techno-eleve" class="limit-input" min="120" max="1200" step="20" value="400">
+              <div class="preset-row">
+                <button type="button" class="btn-xs limit-preset" data-target="technoEleve" data-val="300">300</button>
+                <button type="button" class="btn-xs limit-preset" data-target="technoEleve" data-val="400">400</button>
+                <button type="button" class="btn-xs limit-preset" data-target="technoEleve" data-val="500">500</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Import CSV / Excel Pronote & Dossier multi-trimestres -->
+        <div class="dropzone" id="techno-dropzone">
+          <div><strong>Importer vos relevés Pronote (fichier unique ou dossier <code>releves/</code> T1 / T2 / T3) ou votre sauvegarde « Suivi classe »</strong></div>
+          <div class="muted">Convention recommandée : <code>1T_3A_Notes.xlsx</code>, <code>2T_3A_Notes.xlsx</code>, <code>3T_5B_Notes.xlsx</code> — vous pouvez importer vos notes et votre fichier <code>sauvegarde-suivi-classes_*.json</code> dans n’importe quel ordre, 100 % en local.</div>
+          <div class="dropzone-actions">
+            <button type="button" id="btn-import-techno-folder" class="btn-accent" title="Sélectionnez le dossier releves/ contenant Trimestre_1, Trimestre_2 et Trimestre_3">📁 Charger le dossier relevés (T1–T3)</button>
+            <input type="file" id="input-techno-folder" webkitdirectory directory multiple hidden>
+            <button type="button" id="btn-import-techno-file" class="btn-primary">📥 Importer un fichier CSV / Excel</button>
+            <input type="file" id="input-techno-file" accept=".csv,.xlsx,.txt,.tsv" hidden>
+            <button type="button" id="btn-import-suivi-classe" class="btn-accent" style="background:#0f766e;border-color:#0f766e;color:#fff;" title="Importer une sauvegarde JSON de l’application Suivi classe (bavardages, implication, participation, remarques)">📋 Importer Suivi classe (.json)</button>
+            <input type="file" id="input-suivi-classe" accept=".json" hidden>
+            <button type="button" id="btn-add-techno-student">+ Ajouter un élève</button>
+            <button type="button" id="btn-load-demo-techno">✨ Charger un exemple fictif (T1–T3)</button>
+          </div>
+          <div id="techno-history-status" class="muted" style="margin-top:8px;"></div>
+          <div id="techno-suivi-status" class="muted" style="margin-top:4px;"></div>
+        </div>
+
+        <!-- Import de la base d'apprentissage personnelle (base_apprentissage_technologie.json) -->
+        <div style="margin-top:10px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+            <button type="button" id="btn-import-style-examples" class="btn-sm" title="Importer base_apprentissage_technologie.json généré par l’anonymiseur de bulletins">🧠 Importer mes exemples (.json)</button>
+            <input type="file" id="input-style-examples" accept=".json" hidden>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;font-size:13px;">
+              <input type="checkbox" id="toggle-use-style-examples" checked> S’inspirer de mon style personnel
+            </label>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="style-examples-status" class="muted" style="font-size:12px;">Aucune base personnelle chargée (générateur intégré actif).</span>
+            <button type="button" id="btn-clear-style-examples" class="btn-xs btn-danger-outline" style="display:none;" title="Retirer la base d’exemples chargée">✕ Retirer</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="rule-banner">
+        <div>
+          <strong>Règle active :</strong> Les curseurs <em>Bavardages</em> et <em>Implication</em> ne sont intégrés dans l’appréciation <strong>que lorsqu’ils sont significatifs</strong> (<strong>⚠️ Trop de bavardages</strong> ou <strong>⚠️ Trop peu impliqué</strong>). La <em>Participation orale</em> (importée de <strong>Suivi classe</strong> ou ajustée ici) n’est mentionnée que si elle est <strong>Active</strong> ou <strong>Insuffisante</strong>.
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;">
+          <input type="checkbox" id="toggle-autogen-techno" checked> Régénérer en direct au clic (hors élèves validés)
+        </label>
+      </div>
+
+      <!-- Barre d'actions par lot -->
+      <div class="card">
+        <div class="card-header" style="margin-bottom:0;">
+          <div class="toolbar">
+            <button type="button" id="btn-gen-all-techno" class="btn-primary">⚡ Générer toute la classe</button>
+            <button type="button" id="btn-regen-all-techno">🔄 Nouvelles variantes (non validés)</button>
+            <input type="text" id="search-techno" placeholder="Filtrer un élève..." style="width:190px;">
+          </div>
+          <div class="toolbar">
+            <span id="techno-progress-info" class="muted">0 validé(s)</span>
+            <button type="button" id="btn-export-techno-xlsx" class="btn-accent">📊 Export Excel (.xlsx)</button>
+            <button type="button" id="btn-export-techno-csv">📄 Export CSV Pronote</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="techno-students-list" class="students-list"></div>
+    </section>
+
+    <!-- ==================== MODULE 2 : TECHNOLOGIE CLASSE ==================== -->
+    <section id="panel-techno-classe" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Appréciation de classe — Technologie (<span id="techno-class-title-label">5ème A</span>)</h2>
+            <div class="muted">Synthèse disciplinaire automatique basée sur les résultats et les indicateurs significatifs de la classe.</div>
+          </div>
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <span class="toolbar-label">Limite car. :</span>
+              <input type="number" id="limit-techno-classe" class="limit-input" min="150" max="1500" step="25" value="500">
+              <div class="preset-row">
+                <button type="button" class="btn-xs limit-preset" data-target="technoClasse" data-val="400">400</button>
+                <button type="button" class="btn-xs limit-preset" data-target="technoClasse" data-val="500">500</button>
+                <button type="button" class="btn-xs limit-preset" data-target="technoClasse" data-val="650">650</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="techno-class-stats" class="stats-grid"></div>
+
+        <div class="criteria-row">
+          <div class="criterion-block">
+            <span class="criterion-label">Ambiance en salle de techno :</span>
+            <select id="techno-class-ambiance">
+              <option value="auto">Automatique (d’après les élèves)</option>
+              <option value="excellente">Excellente / Très studieuse</option>
+              <option value="bonne">Bonne / Constructive</option>
+              <option value="agitee">Trop bavarde / Agitée</option>
+            </select>
+          </div>
+          <div class="criterion-block" style="flex:1;min-width:240px;">
+            <span class="criterion-label">Précision libre :</span>
+            <input type="text" id="techno-class-extra" placeholder="Ex. Belle dynamique lors du projet robotique..." style="flex:1;min-width:200px;">
+          </div>
+        </div>
+
+        <div class="toolbar" style="margin-bottom:10px;">
+          <button type="button" id="btn-gen-techno-class" class="btn-primary">⚡ Générer l’appréciation de classe</button>
+          <button type="button" id="btn-var-techno-class">🔄 Variante</button>
+          <button type="button" id="btn-copy-techno-class">📋 Copier pour Pronote</button>
+          <button type="button" id="btn-save-techno-class-style" title="Mémorise votre appréciation de classe actuelle pour que le générateur réutilise votre style sur les prochaines classes">⭐ Mémoriser ce style de classe</button>
+          <span id="techno-class-style-count" class="muted" style="font-size:12px;"></span>
+        </div>
+
+        <div class="appreciation-box">
+          <textarea id="techno-class-textarea" class="class-textarea" placeholder="Cliquez sur « Générer l’appréciation de classe »..."></textarea>
+          <div class="appreciation-footer">
+            <span id="techno-class-counter" class="char-counter">0 / 500 car.</span>
+            <span class="muted">Modifiable librement avant de copier dans Pronote.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 3 : PP 5ÈME SYNTHÈSES ÉLÈVES (PDF) ==================== -->
+    <section id="panel-pp-eleves" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <span class="toolbar-label">Classe PP :</span>
+              <input type="text" id="pp-class-name" value="5ème A" style="width:120px;font-weight:700;">
+              <select id="pp-level-select" title="Niveau de votre classe PP (adapté automatiquement selon le nom de la classe)">
+                <option value="6e">6ème</option>
+                <option value="5e" selected>5ème</option>
+                <option value="4e">4ème</option>
+                <option value="3e">3ème</option>
+              </select>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <span class="toolbar-label">Limite car. :</span>
+              <input type="number" id="limit-pp-eleve" class="limit-input" min="150" max="1500" step="25" value="450">
+              <div class="preset-row">
+                <button type="button" class="btn-xs limit-preset" data-target="ppEleve" data-val="350">350</button>
+                <button type="button" class="btn-xs limit-preset" data-target="ppEleve" data-val="450">450</button>
+                <button type="button" class="btn-xs limit-preset" data-target="ppEleve" data-val="600">600</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Import PDF Pronote (lot complet ou fichier unique) -->
+        <div class="dropzone" id="pp-dropzone">
+          <div><strong>Importer les bulletins PDF Pronote de toute votre classe d’un seul coup</strong></div>
+          <div class="muted">Importez tout un dossier ou sélectionnez tous les PDF de la classe (100 % local) : dédoublonnage automatique des copies parents séparés + génération en 1 clic.</div>
+          <div class="dropzone-actions">
+            <button type="button" id="btn-import-pp-folder" class="btn-accent" title="Sélectionnez le dossier contenant tous les bulletins PDF de votre classe PP">📁 Importer le dossier de la classe (lot PDF)</button>
+            <input type="file" id="input-pp-folder" webkitdirectory directory multiple hidden>
+            <button type="button" id="btn-import-pp-pdf" class="btn-primary">📄 Importer un ou plusieurs PDF</button>
+            <input type="file" id="input-pp-pdf" accept=".pdf" multiple hidden>
+            <button type="button" id="btn-open-paste-pdf">📋 Coller le texte d’un PDF (secours)</button>
+            <button type="button" id="btn-add-pp-student">+ Ajouter un élève</button>
+            <button type="button" id="btn-load-demo-pp">✨ Exemple fictif</button>
+          </div>
+          <div id="pp-import-status" class="muted" style="margin-top:8px;"></div>
+        </div>
+
+        <!-- Base d'apprentissage personnelle PP (base_apprentissage_pp_general.json) -->
+        <div style="margin-top:10px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+            <button type="button" id="btn-import-pp-style" class="btn-sm" title="Importer base_apprentissage_pp_general.json généré par l’atelier Bulletins PDF">🧠 Importer ma base PP (.json)</button>
+            <input type="file" id="input-pp-style" accept=".json" hidden>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;font-size:13px;">
+              <input type="checkbox" id="toggle-use-pp-style" checked> S’inspirer de mes appréciations générales (PP)
+            </label>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="pp-style-status" class="muted" style="font-size:12px;">Aucune base PP chargée (générateur intégré actif).</span>
+            <button type="button" id="btn-clear-pp-style" class="btn-xs btn-danger-outline" style="display:none;" title="Retirer la base PP chargée">✕ Retirer</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="rule-banner">
+        <div>
+          <strong>Synthèse des collègues + règle stricte :</strong> L’analyseur pré-positionne <em>Bavardages</em> et <em>Implication</em> d’après vos collègues (modifiables avant rédaction), et ne les intègre dans la synthèse <strong>que s’ils sont significatifs</strong> (<strong>⚠️ Trop</strong> / <strong>⚠️ Trop peu</strong>).
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;">
+          <input type="checkbox" id="toggle-autogen-pp" checked> Régénérer en direct au clic (hors validés)
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-header" style="margin-bottom:0;">
+          <div class="toolbar">
+            <button type="button" id="btn-gen-all-pp" class="btn-primary">⚡ Générer toutes les appréciations</button>
+            <button type="button" id="btn-dedup-pp" title="Supprime les élèves en double (ex. doubles bulletins parents séparés)">🧹 Enlever les doublons</button>
+            <button type="button" id="btn-suggest-mentions-pp">🏅 Recalculer les mentions</button>
+            <input type="text" id="search-pp" placeholder="Filtrer un élève..." style="width:190px;">
+          </div>
+          <div class="toolbar">
+            <span id="pp-progress-info" class="muted">0 validé(s)</span>
+            <button type="button" id="btn-export-pp-xlsx" class="btn-accent">📊 Export Excel (.xlsx)</button>
+            <button type="button" id="btn-export-pp-csv">📄 Export CSV Pronote</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pp-students-list" class="students-list"></div>
+    </section>
+
+    <!-- ==================== MODULE 4 : PP SYNTHÈSE GÉNÉRALE & CONSEIL DE CLASSE ==================== -->
+    <section id="panel-pp-classe" class="panel">
+      <!-- 4A. Synthèses de classe par matière (collègues) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">1. Synthèses de classe par matière — Équipe pédagogique (<span id="pp-class-title-label">5ème A</span>)</h2>
+            <div class="muted">Importez ou collez les appréciations de classe rédigées par chaque professeur dans sa matière pour préparer une synthèse exhaustive du conseil de classe (évite un tour de table trop long).</div>
+          </div>
+        </div>
+
+        <div class="dropzone" id="pp-class-subjects-dropzone">
+          <div><strong>Importer les synthèses de classe de vos collègues par matière</strong></div>
+          <div class="muted">Format libre : PDF Pronote des appréciations de classe, ou copier-coller <code>Matière | 12,8 | Synthèse du collègue...</code> (100 % local).</div>
+          <div class="dropzone-actions">
+            <button type="button" id="btn-import-pp-class-pdf" class="btn-primary">📄 Importer un PDF de synthèses par matière</button>
+            <input type="file" id="input-pp-class-pdf" accept=".pdf" hidden>
+            <button type="button" id="btn-open-paste-class-subjects" class="btn-accent">📋 Coller les synthèses par matière</button>
+            <button type="button" id="btn-add-pp-class-subject">+ Ajouter une matière</button>
+            <button type="button" id="btn-clear-pp-class-subjects" class="btn-danger-outline">🗑️ Vider</button>
+          </div>
+          <div id="pp-class-subjects-status" class="muted" style="margin-top:6px;"></div>
+        </div>
+
+        <div id="pp-class-subjects-themes" style="margin-top:10px;"></div>
+        <div id="pp-class-subjects-list" style="margin-top:10px;"></div>
+      </div>
+
+      <!-- 4B. Synthèse exhaustive pour le Conseil de Classe (sans tour de table) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">2. 🗣️ Synthèse exhaustive pour le Conseil de Classe (évite le tour de table)</h2>
+            <div class="muted">Regroupe les points forts convergents, les vigilances partagées (avec les disciplines concernées), la restitution complète par matière et les axes prioritaires à lire en conseil.</div>
+          </div>
+        </div>
+
+        <div class="toolbar" style="margin-bottom:10px;">
+          <button type="button" id="btn-gen-council-report" class="btn-primary">⚡ Générer la synthèse exhaustive du conseil</button>
+          <button type="button" id="btn-copy-council-report">📋 Copier le compte-rendu</button>
+          <button type="button" id="btn-export-council-report">📄 Exporter (.txt)</button>
+        </div>
+
+        <div class="appreciation-box">
+          <textarea id="pp-council-textarea" class="class-textarea" style="min-height:260px;font-family:inherit;line-height:1.45;" placeholder="Importez ou collez les synthèses par matière de vos collègues ci-dessus, puis cliquez sur « Générer la synthèse exhaustive du conseil »..."></textarea>
+          <div class="appreciation-footer">
+            <span id="pp-council-counter" class="muted">0 caractère</span>
+            <span class="muted">Modifiable librement avant lecture en conseil de classe.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4C. Appréciation générale de la classe (pour le bulletin Pronote) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">3. Appréciation générale de la classe (Bulletin Pronote)</h2>
+            <div class="muted">Synthèse concise calibrée pour Pronote, combinant les appréciations individuelles (onglet 3) et les synthèses par matière ci-dessus.</div>
+          </div>
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <span class="toolbar-label">Limite car. :</span>
+              <input type="number" id="limit-pp-classe" class="limit-input" min="200" max="1800" step="25" value="600">
+              <div class="preset-row">
+                <button type="button" class="btn-xs limit-preset" data-target="ppClasse" data-val="450">450</button>
+                <button type="button" class="btn-xs limit-preset" data-target="ppClasse" data-val="600">600</button>
+                <button type="button" class="btn-xs limit-preset" data-target="ppClasse" data-val="800">800</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="pp-class-stats" class="stats-grid"></div>
+
+        <div class="criteria-row">
+          <div class="criterion-block" style="flex:1;">
+            <span class="criterion-label">Précision libre du conseil de classe :</span>
+            <input type="text" id="pp-class-extra" placeholder="Ex. Belle solidarité dans le groupe malgré quelques bavardages en fin de trimestre..." style="flex:1;min-width:260px;">
+          </div>
+        </div>
+
+        <div class="toolbar" style="margin-bottom:10px;">
+          <button type="button" id="btn-gen-pp-class" class="btn-primary">⚡ Synthétiser l’appréciation de classe Pronote</button>
+          <button type="button" id="btn-var-pp-class">🔄 Variante</button>
+          <button type="button" id="btn-copy-pp-class">📋 Copier pour Pronote</button>
+          <button type="button" id="btn-save-pp-class-style" title="Mémorise votre appréciation générale de classe pour la réutiliser comme modèle de style">⭐ Mémoriser ce style de classe PP</button>
+          <span id="pp-class-style-count" class="muted" style="font-size:12px;"></span>
+        </div>
+
+        <div class="appreciation-box">
+          <textarea id="pp-class-textarea" class="class-textarea" placeholder="Générez d’abord les appréciations générales dans l’onglet 3, puis cliquez sur « Synthétiser »..."></textarea>
+          <div class="appreciation-footer">
+            <span id="pp-class-counter" class="char-counter">0 / 600 car.</span>
+            <span class="muted">Tient compte de vos modifications manuelles sur les appréciations individuelles.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALE : COLLER TEXTE PDF ==================== -->
+  <div class="modal-backdrop" id="modal-paste-pdf">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Coller le texte depuis votre PDF Pronote</h2>
+        <button type="button" class="btn-sm modal-close" data-modal="modal-paste-pdf">✕</button>
+      </div>
+      <p class="muted" style="margin-top:0;">
+        Si un PDF Pronote est protégé ou a une mise en page particulière : ouvrez-le dans Edge ou Acrobat, faites <strong>Ctrl+A</strong> puis <strong>Ctrl+C</strong>, et collez le texte ci-dessous (séparez les élèves par <code>--- PAGE ---</code> si besoin).
+      </p>
+      <textarea id="paste-pdf-textarea" style="width:100%;min-height:240px;margin-bottom:12px;" placeholder="Collez ici le contenu copié depuis vos pré-bulletins Pronote..."></textarea>
+      <div class="toolbar" style="justify-content:flex-end;">
+        <button type="button" class="modal-close" data-modal="modal-paste-pdf">Annuler</button>
+        <button type="button" id="btn-parse-pasted-pdf" class="btn-primary">Analyser et importer les élèves</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALE : RÉGLAGES & CONFIDENTIALITÉ ==================== -->
+  <div class="modal-backdrop" id="modal-settings">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Réglages &amp; Confidentialité (RGPD)</h2>
+        <button type="button" class="btn-sm modal-close" data-modal="modal-settings">✕</button>
+      </div>
+
+      <h3 style="margin:0 0 8px;font-size:14px;">Seuils automatiques des mentions (PP 5ème)</h3>
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="th-felicitations">Félicitations (moyenne ≥)</label>
+          <input type="number" id="th-felicitations" min="10" max="20" step="0.5" value="16">
+        </div>
+        <div class="form-field">
+          <label for="th-compliments">Compliments (moyenne ≥)</label>
+          <input type="number" id="th-compliments" min="10" max="20" step="0.5" value="14">
+        </div>
+        <div class="form-field">
+          <label for="th-encouragements">Encouragements (moyenne ≥)</label>
+          <input type="number" id="th-encouragements" min="8" max="20" step="0.5" value="12">
+        </div>
+      </div>
+
+      <h3 style="margin:12px 0 8px;font-size:14px;">Stockage local sur cet ordinateur</h3>
+      <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:12px;cursor:pointer;">
+        <input type="checkbox" id="setting-autosave" checked style="margin-top:3px;">
+        <span>
+          <strong>Sauvegarde automatique dans le navigateur (localStorage)</strong><br>
+          <span class="muted">Décochez si vous utilisez un poste partagé au collège : les données resteront uniquement en mémoire vive et disparaîtront dès la fermeture de l’onglet (vous pourrez toujours utiliser « Sauvegarder » sur votre clé USB).</span>
+        </span>
+      </label>
+
+      <div style="background:#ecfdf3;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:12.5px;color:#166534;margin-bottom:14px;">
+        <strong>Garantie technique de sécurité :</strong> Cette page applique l’en-tête <code>Content-Security-Policy: connect-src 'none'</code>. Le navigateur interdit physiquement tout envoi réseau. Tous les lecteurs (CSV, Excel, PDF) et moteurs d’analyse tournent localement.
+      </div>
+
+      <div class="toolbar" style="justify-content:flex-end;">
+        <button type="button" id="btn-save-settings" class="btn-primary">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALE : AJOUTER / ÉDITER MATIÈRES ÉLÈVE PP ==================== -->
+  <div class="modal-backdrop" id="modal-edit-pp-subjects">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="modal-edit-pp-title">Appréciations des collègues</h2>
+        <button type="button" class="btn-sm modal-close" data-modal="modal-edit-pp-subjects">✕</button>
+      </div>
+      <p class="muted" style="margin-top:0;">
+        Ajoutez ou corrigez les appréciations des collègues pour cet élève (format : une matière par ligne, ex. <code>Mathématiques | 14,5 | Bon trimestre, sérieux.</code>).
+      </p>
+      <textarea id="edit-pp-subjects-textarea" style="width:100%;min-height:220px;margin-bottom:12px;font-family:monospace;font-size:12.5px;"></textarea>
+      <div class="toolbar" style="justify-content:flex-end;">
+        <button type="button" class="modal-close" data-modal="modal-edit-pp-subjects">Annuler</button>
+        <button type="button" id="btn-save-pp-subjects" class="btn-primary">Mettre à jour et ré-analyser</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALE : COLLER SYNTHÈSES DE CLASSE PAR MATIÈRE ==================== -->
+  <div class="modal-backdrop" id="modal-paste-class-subjects">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Coller les synthèses de classe par matière (Conseil de classe)</h2>
+        <button type="button" class="btn-sm modal-close" data-modal="modal-paste-class-subjects">✕</button>
+      </div>
+      <p class="muted" style="margin-top:0;">
+        Collez directement le tableau Pronote ou une ligne par discipline (ex. <code>Français | 12,8 | Classe agréable mais bavarde, travail personnel irrégulier.</code> ou <code>Mathématiques : Groupe volontaire mais hétérogène.</code>).
+      </p>
+      <textarea id="paste-class-subjects-textarea" style="width:100%;min-height:240px;margin-bottom:12px;font-family:monospace;font-size:12.5px;" placeholder="Français | 12,80 | Classe agréable mais trop bavarde...&#10;Mathématiques | 11,45 | Niveau hétérogène, manque de rigueur...&#10;Technologie | 13,55 | Très bonne dynamique en îlots et belle participation."></textarea>
+      <div class="toolbar" style="justify-content:flex-end;">
+        <button type="button" class="modal-close" data-modal="modal-paste-class-subjects">Annuler</button>
+        <button type="button" id="btn-parse-class-subjects" class="btn-primary">Analyser et générer la synthèse du conseil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALE : GÉRER CLASSES, ÉLÈVES & SÉQUENCES ==================== -->
+  <div class="modal-backdrop" id="modal-suivi-manage">
+    <div class="modal-box" style="max-width:740px;">
+      <div class="modal-header">
+        <h2>Gérer les classes, élèves &amp; séquences</h2>
+        <button type="button" class="btn-sm modal-close" data-modal="modal-suivi-manage">✕</button>
+      </div>
+
+      <div class="toolbar" style="margin-bottom:12px;">
+        <button type="button" class="btn-sm btn-primary manage-subtab" data-mtab="classes">1. Classes &amp; Duplication</button>
+        <button type="button" class="btn-sm manage-subtab" data-mtab="students">2. Élèves (ajout, transfert)</button>
+        <button type="button" class="btn-sm manage-subtab" data-mtab="sequences">3. Séquences / Chapitres</button>
+      </div>
+
+      <!-- Sous-panneau 1 : Classes -->
+      <div id="manage-panel-classes">
+        <div class="toolbar" style="margin-bottom:10px;">
+          <input type="text" id="manage-new-class-name" placeholder="Ex. 3ème C, 4ème B, 5ème A..." style="flex:1;min-width:180px;">
+          <button type="button" id="btn-manage-create-class" class="btn-primary">+ Créer la classe</button>
+          <button type="button" id="btn-manage-sort-college" class="btn-sm">Trier 6e → 3e</button>
+          <button type="button" id="btn-manage-sort-alpha" class="btn-sm">Trier A → Z</button>
+        </div>
+        <div id="manage-classes-list" style="max-height:200px;overflow-y:auto;margin-bottom:14px;"></div>
+
+        <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:12px;">
+          <div style="font-weight:700;font-size:13.5px;color:#312e81;margin-bottom:6px;">Réutilisation annuelle — Dupliquer les séquences sans les élèves</div>
+          <div class="toolbar">
+            <select id="manage-dup-source" style="min-width:140px;"></select>
+            <input type="text" id="manage-dup-target" placeholder="Nom nouvelle classe (ex. 3ème C 2026-2027)" style="flex:1;min-width:190px;">
+            <button type="button" id="btn-manage-duplicate" class="btn-primary btn-sm">Dupliquer</button>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-top:8px;cursor:pointer;">
+            <input type="checkbox" id="manage-dup-keep-details"> Reprendre aussi le détail des arrêts/devoirs (sinon 1 trame par chapitre)
+          </label>
+        </div>
+      </div>
+
+      <!-- Sous-panneau 2 : Élèves -->
+      <div id="manage-panel-students" style="display:none;">
+        <div class="toolbar" style="margin-bottom:10px;">
+          <span class="toolbar-label">Classe active :</span>
+          <strong id="manage-students-class-label"></strong>
+          <button type="button" id="btn-manage-sort-students" class="btn-xs">Trier élèves A → Z</button>
+        </div>
+        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:12px;">
+          <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;">Coller une liste d’élèves (un par ligne : NOM Prénom)</div>
+          <textarea id="manage-bulk-students" rows="3" style="width:100%;font-family:monospace;font-size:12px;margin-bottom:8px;" placeholder="ALMEIDA Tessa&#10;AMRAOUI Amina&#10;BEAUSSART Mathias"></textarea>
+          <button type="button" id="btn-manage-bulk-add" class="btn-primary btn-sm">+ Ajouter à la classe</button>
+        </div>
+        <div id="manage-students-list" style="max-height:240px;overflow-y:auto;"></div>
+      </div>
+
+      <!-- Sous-panneau 3 : Séquences -->
+      <div id="manage-panel-sequences" style="display:none;">
+        <div style="margin-bottom:10px;">
+          <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;">Préparer les séquences / chapitres de <span id="manage-seq-class-label"></span> (une par ligne)</div>
+          <textarea id="manage-bulk-sequences" rows="3" style="width:100%;font-size:12.5px;margin-bottom:8px;" placeholder="Séquence 1 — Chaîne d’énergie et d’information&#10;Séquence 2 — Modélisation CAO&#10;Séquence 3 — Projet robotique"></textarea>
+          <button type="button" id="btn-manage-add-sequences" class="btn-primary btn-sm">+ Ajouter ces séquences</button>
+        </div>
+        <div id="manage-sequences-list" style="max-height:240px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification flottante -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Scripts 100 % locaux (classic scripts = zéro souci CORS en double-clic file://) -->
+  <script defer src="js/style-examples-local.js"></script>
+  <script defer src="js/xlsx-lite.js"></script>
+  <script defer src="js/pdf-lite.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/nlp-synthesizer.js"></script>
+  <script defer src="js/importers.js"></script>
+  <script defer src="js/suivi-classe.js"></script>
+  <script defer src="js/generator-techno.js"></script>
+  <script defer src="js/generator-pp.js"></script>
+  <script defer src="js/demo-data.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

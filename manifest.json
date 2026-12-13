@@ -1,0 +1,20 @@
+{
+  "name": "Suivi de Classe & Appréciations Collège • Pronote",
+  "short_name": "Suivi & Bulletins",
+  "description": "Application 100 % locale de suivi de séance, cahier de bord et rédaction d'appréciations collège (Technologie & Professeur Principal).",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6f9",
+  "theme_color": "#1d4ed8",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
