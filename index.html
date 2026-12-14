@@ -156,8 +156,8 @@
               <span class="muted">• <strong style="color:#dc2626;">●</strong> Insuff. / Trop • <strong style="color:#d97706;">●</strong> Normal / Occas. • <strong style="color:#16a34a;">●</strong> Fort / Absent</span>
             </div>
             <div class="toolbar">
-              <button type="button" id="btn-suivi-archive-session" class="btn-accent" title="Cumule les pastilles de cette séance dans le bilan du trimestre, met à jour les appréciations Technologie et remet les pastilles à zéro">📦 Archiver la séance (<span id="suivi-archive-term-label">T1</span>)</button>
-              <button type="button" id="btn-suivi-reset-dots" class="btn-sm" title="Remet les pastilles de la séance à zéro sans les archiver (conserve les remarques)">↻ Réinitialiser pastilles</button>
+              <button type="button" id="btn-suivi-archive-session" class="btn-accent" title="Cumule les pastilles de cette séance dans le bilan du trimestre, met à jour les appréciations Technologie et remet les pastilles par défaut (Normale / Normale / Absent)">📦 Archiver la séance (<span id="suivi-archive-term-label">T1</span>)</button>
+              <button type="button" id="btn-suivi-reset-dots" class="btn-sm" title="Remet toute la classe sur les valeurs par défaut (Participation normale, Implication normale, Bavardages absent) sans archiver">↻ Remettre par défaut</button>
             </div>
           </div>
         </div>
@@ -226,7 +226,7 @@
             </div>
             <div class="toolbar">
               <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;cursor:pointer;">
-                <input type="checkbox" id="suivi-bilan-include-current" checked> Inclure aussi la séance en cours
+                <input type="checkbox" id="suivi-bilan-include-current"> Inclure aussi la séance en cours (non archivée)
               </label>
               <button type="button" id="btn-suivi-apply-to-bulletins" class="btn-primary">⚡ Appliquer aux appréciations Technologie</button>
               <button type="button" id="btn-suivi-reset-term" class="btn-sm btn-danger-outline">Réinitialiser ce trimestre</button>
@@ -748,6 +748,30 @@
           <button type="button" id="btn-manage-add-sequences" class="btn-primary btn-sm">+ Ajouter ces séquences</button>
         </div>
         <div id="manage-sequences-list" style="max-height:240px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALE : LIER UN FICHIER DE SAUVEGARDE LOCAL ==================== -->
+  <div class="modal-backdrop" id="modal-link-file">
+    <div class="modal-box" style="max-width:500px;">
+      <div class="modal-header">
+        <h2>🔗 Fichier de sauvegarde local (Nuage / OneDrive)</h2>
+        <button type="button" class="btn-sm modal-close" data-modal="modal-link-file">✕</button>
+      </div>
+      <p id="link-file-modal-status" class="muted" style="margin-top:0;line-height:1.5;">
+        Liez un unique fichier <code>suivi-et-appreciations.json</code> dans votre dossier synchronisé <strong>Nuage (Nextcloud)</strong> ou <strong>OneDrive</strong> : chaque modification y sera enregistrée automatiquement.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
+        <button type="button" id="btn-link-open-existing" class="btn-primary" style="justify-content:center;padding:11px 14px;">
+          📂 Ouvrir et lier un fichier existant (.json)
+        </button>
+        <button type="button" id="btn-link-create-new" class="btn-accent" style="justify-content:center;padding:11px 14px;">
+          ✨ Créer et lier un nouveau fichier (suivi-et-appreciations.json)
+        </button>
+        <button type="button" id="btn-link-unlink" class="btn-danger-outline" style="display:none;justify-content:center;padding:9px 14px;">
+          🔓 Détacher le fichier actuellement lié
+        </button>
       </div>
     </div>
   </div>

@@ -46,19 +46,44 @@
     };
   }
 
+  function createDefaultSession() {
+    return { participation: 2, implication: 2, comportement: 3, absent: false };
+  }
+
   function ensureSuiviFields(student) {
     if (!student || typeof student !== 'object') return student;
     if (!student.suiviSession || typeof student.suiviSession !== 'object') {
-      student.suiviSession = { participation: 0, implication: 0, comportement: 0 };
+      student.suiviSession = createDefaultSession();
     } else {
-      student.suiviSession.participation = sanitizeLevel(student.suiviSession.participation);
-      student.suiviSession.implication = sanitizeLevel(student.suiviSession.implication);
-      student.suiviSession.comportement = sanitizeLevel(student.suiviSession.comportement);
+      const p = sanitizeLevel(student.suiviSession.participation);
+      const imp = sanitizeLevel(student.suiviSession.implication);
+      const comp = sanitizeLevel(student.suiviSession.comportement);
+      const absent = Boolean(student.suiviSession.absent);
+      if (!absent && p === 0 && imp === 0 && comp === 0) {
+        student.suiviSession = createDefaultSession();
+      } else {
+        student.suiviSession.participation = p;
+        student.suiviSession.implication = imp;
+        student.suiviSession.comportement = comp;
+        student.suiviSession.absent = absent;
+      }
     }
     if (!student.termStats || typeof student.termStats !== 'object') {
       student.termStats = {};
     }
     return student;
+  }
+
+  function isSessionAbsent(student) {
+    ensureSuiviFields(student);
+    const s = student.suiviSession;
+    return Boolean(s.absent || (s.participation === 0 && s.implication === 0 && s.comportement === 0));
+  }
+
+  function isSessionModified(student) {
+    ensureSuiviFields(student);
+    const s = student.suiviSession;
+    return Boolean(s.absent || s.participation !== 2 || s.implication !== 2 || s.comportement !== 3);
   }
 
   function ensureClassSessions(cls) {
@@ -184,33 +209,35 @@
       const p = sanitizeLevel(st.suiviSession.participation);
       const imp = sanitizeLevel(st.suiviSession.implication);
       const comp = sanitizeLevel(st.suiviSession.comportement);
-      if (p === 0 && imp === 0 && comp === 0) continue;
+      const isAbs = isSessionAbsent(st);
 
-      if (!st.termStats[cleanTerm]) {
-        st.termStats[cleanTerm] = {
-          sessionsCount: 0,
-          participation: createEmptyCounts(),
-          implication: createEmptyCounts(),
-          comportement: createEmptyCounts(),
-        };
+      if (!isAbs && (p > 0 || imp > 0 || comp > 0)) {
+        if (!st.termStats[cleanTerm]) {
+          st.termStats[cleanTerm] = {
+            sessionsCount: 0,
+            participation: createEmptyCounts(),
+            implication: createEmptyCounts(),
+            comportement: createEmptyCounts(),
+          };
+        }
+        const entry = st.termStats[cleanTerm];
+        entry.participation = sanitizeCounts(entry.participation);
+        entry.implication = sanitizeCounts(entry.implication);
+        entry.comportement = sanitizeCounts(entry.comportement);
+        entry.sessionsCount = Math.max(0, Math.floor(Number(entry.sessionsCount) || 0)) + 1;
+
+        if (p > 0) entry.participation['c' + p] += 1;
+        if (imp > 0) entry.implication['c' + imp] += 1;
+        if (comp > 0) entry.comportement['c' + comp] += 1;
+
+        // Mettre à jour immédiatement les indicateurs de l'onglet Appréciations
+        const summary = computeStudentTermSummary(st, cleanTerm, false);
+        applySummaryToStudent(st, summary);
+        archivedStudents++;
       }
-      const entry = st.termStats[cleanTerm];
-      entry.participation = sanitizeCounts(entry.participation);
-      entry.implication = sanitizeCounts(entry.implication);
-      entry.comportement = sanitizeCounts(entry.comportement);
-      entry.sessionsCount = Math.max(0, Math.floor(Number(entry.sessionsCount) || 0)) + 1;
 
-      if (p > 0) entry.participation['c' + p] += 1;
-      if (imp > 0) entry.implication['c' + imp] += 1;
-      if (comp > 0) entry.comportement['c' + comp] += 1;
-
-      // Mettre à jour immédiatement les indicateurs de l'onglet Appréciations
-      const summary = computeStudentTermSummary(st, cleanTerm, false);
-      applySummaryToStudent(st, summary);
-
-      // Remise à zéro des pastilles pour la séance suivante (l'observation reste conservée)
-      st.suiviSession = { participation: 0, implication: 0, comportement: 0 };
-      archivedStudents++;
+      // Réinitialisation sur les valeurs par défaut (Normale / Normale / Absent) pour la séance suivante
+      st.suiviSession = createDefaultSession();
     }
 
     return { archivedStudents };
@@ -221,8 +248,8 @@
     let count = 0;
     for (const st of cls.students) {
       ensureSuiviFields(st);
-      if (st.suiviSession.participation || st.suiviSession.implication || st.suiviSession.comportement) {
-        st.suiviSession = { participation: 0, implication: 0, comportement: 0 };
+      if (isSessionModified(st)) {
+        st.suiviSession = createDefaultSession();
         count++;
       }
     }
@@ -260,8 +287,16 @@
     if (!cls || !Array.isArray(cls.students)) return 0;
     let n = 0;
     for (const st of cls.students) {
-      ensureSuiviFields(st);
-      if (st.suiviSession.participation || st.suiviSession.implication || st.suiviSession.comportement) n++;
+      if (!isSessionAbsent(st)) n++;
+    }
+    return n;
+  }
+
+  function countModifiedInSession(cls) {
+    if (!cls || !Array.isArray(cls.students)) return 0;
+    let n = 0;
+    for (const st of cls.students) {
+      if (isSessionModified(st)) n++;
     }
     return n;
   }
@@ -365,7 +400,10 @@
     formatDateFR,
     sanitizeTerm,
     sanitizeLevel,
+    createDefaultSession,
     ensureSuiviFields,
+    isSessionAbsent,
+    isSessionModified,
     ensureClassSessions,
     computeStudentTermSummary,
     applySummaryToStudent,
@@ -374,6 +412,7 @@
     applyTermToClassBulletins,
     resetClassTermStats,
     countEvaluatedInSession,
+    countModifiedInSession,
     getSortedSessionsDesc,
     getLoggedSessionsDesc,
     getClassSequences,

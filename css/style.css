@@ -915,8 +915,26 @@ details.colleagues-details summary {
   gap: 9px;
 }
 .suivi-card.evaluated {
-  border-color: #93c5fd;
-  background: #fafcff;
+  border-color: #f59e0b;
+  background: #fffdf7;
+}
+.suivi-card.absent-card {
+  opacity: 0.62;
+  background: #f8fafc;
+  border-style: dashed;
+}
+.btn-abs {
+  padding: 2px 7px;
+  font-size: 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: #f8fafc;
+  color: var(--text-muted);
+}
+.btn-abs.is-absent {
+  background: #475569;
+  border-color: #334155;
+  color: #fff;
 }
 .suivi-card-head {
   display: flex;

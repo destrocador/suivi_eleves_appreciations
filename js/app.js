@@ -481,9 +481,12 @@
     }
 
     const termCode = global.AppSuivi.sanitizeTerm(state.settings.period);
-    const evaluatedCount = global.AppSuivi.countEvaluatedInSession(cls);
+    const presentCount = global.AppSuivi.countEvaluatedInSession(cls);
+    const modifiedCount = global.AppSuivi.countModifiedInSession(cls);
     if ($('suivi-eval-summary')) {
-      $('suivi-eval-summary').textContent = `${evaluatedCount} / ${cls.students.length} évalué(s) cette séance`;
+      $('suivi-eval-summary').textContent =
+        `${presentCount} / ${cls.students.length} présent(s)` +
+        (modifiedCount ? ` • ${modifiedCount} ajusté(s)` : ' • tous par défaut');
     }
 
     const q = (($('suivi-student-search') && $('suivi-student-search').value) || '').trim().toLowerCase();
@@ -507,7 +510,8 @@
       .map((st) => {
         global.AppSuivi.ensureSuiviFields(st);
         const s = st.suiviSession;
-        const isEval = Boolean(s.participation || s.implication || s.comportement);
+        const isAbs = global.AppSuivi.isSessionAbsent(st);
+        const isMod = !isAbs && global.AppSuivi.isSessionModified(st);
         const termEntry = st.termStats && st.termStats[termCode];
         const archivedCnt = termEntry ? Number(termEntry.sessionsCount) || 0 : 0;
         const avgBadge =
@@ -515,12 +519,13 @@
             ? `<span class="avg-pill ${avgPillClass(st.average)}" style="font-size:11px;padding:1px 7px;">${formatAvg(st.average)}</span>`
             : '';
         return `
-        <article class="suivi-card ${isEval ? 'evaluated' : ''}" data-st-id="${esc(st.id)}">
+        <article class="suivi-card ${isMod ? 'evaluated' : ''} ${isAbs ? 'absent-card' : ''}" data-st-id="${esc(st.id)}">
           <div class="suivi-card-head">
             <span class="suivi-card-name">${esc(st.lastName)} ${esc(st.firstName)}</span>
             <div style="display:inline-flex;align-items:center;gap:6px;">
               ${avgBadge}
               ${archivedCnt ? `<span class="muted" style="font-size:11px;font-weight:700;" title="Séances archivées sur ${termCode}">📦 ${archivedCnt}</span>` : ''}
+              <button type="button" class="btn-abs suivi-abs-btn ${isAbs ? 'is-absent' : ''}" title="${isAbs ? 'Élève marqué absent (cliquer pour remettre présent)' : 'Marquer absent sur cette séance (exclu de l’archivage)'}">${isAbs ? 'Absent' : 'Abs.'}</button>
             </div>
           </div>
           ${dotRow('Participation', 'participation', s.participation, { 1: 'Insuff.', 2: 'Norm.', 3: 'Active' })}
@@ -1289,41 +1294,56 @@
       }
     }
 
-    $('btn-link-file').addEventListener('click', async () => {
+    $('btn-link-file').addEventListener('click', () => {
       if (!global.AppStorage.supportsFileLink()) {
         alert(
-          'La liaison directe sur un fichier unique nécessite Edge ou Chrome.\nUtilisez les boutons « 💾 Sauvegarder » et « 📂 Ouvrir » pour enregistrer votre fichier localement (ex. dans votre dossier Nuage Apps.education.fr ou OneDrive).'
+          'La liaison directe sur un fichier unique nécessite Edge ou Chrome (sur PC).\nSur iPad / Safari, utilisez les boutons « 💾 Sauvegarder » et « 📂 Ouvrir » directement dans votre dossier Nuage (Nextcloud) ou OneDrive.'
         );
         return;
       }
       const current = global.AppStorage.getLinkedFileName();
-      if (current) {
-        if (confirm(`Fichier actuellement lié : « ${current} ».\n\nCliquez sur OK pour détacher ce fichier, ou sur Annuler pour le garder lié.`)) {
-          global.AppStorage.unlinkBackupFile();
-          updateLinkedFileBadge();
-          showToast('Fichier local détaché.');
-        }
-        return;
+      const statusEl = $('link-file-modal-status');
+      const unlinkBtn = $('btn-link-unlink');
+      if (statusEl) {
+        statusEl.innerHTML = current
+          ? `Fichier actuellement lié : <strong>${esc(current)}</strong> (sauvegarde automatique active). Vous pouvez en choisir un autre ou le détacher ci-dessous.`
+          : `Liez un unique fichier <code>suivi-et-appreciations.json</code> dans votre dossier synchronisé <strong>Nuage (Nextcloud)</strong> ou <strong>OneDrive</strong> : chaque modification y sera enregistrée automatiquement.`;
       }
-      const openExisting = confirm(
-        'Voulez-vous OUVRIR et LIER un fichier de sauvegarde existant ?\n\n• OK = Ouvrir un fichier existant (ex. dans votre dossier Nuage / OneDrive)\n• Annuler = Créer un nouveau fichier de sauvegarde local'
-      );
+      if (unlinkBtn) unlinkBtn.style.display = current ? '' : 'none';
+      $('modal-link-file').classList.add('open');
+    });
+
+    $('btn-link-open-existing').addEventListener('click', async () => {
       try {
-        if (openExisting) {
-          const res = await global.AppStorage.linkExistingBackupFile();
-          if (!res) return;
-          await loadJsonTextSmart(res.text, res.name);
-          updateLinkedFileBadge('saved', res.name);
-          showToast(`✓ Fichier lié : ${res.name} (sauvegarde automatique active).`);
-        } else {
-          const name = await global.AppStorage.linkNewBackupFile(state);
-          updateLinkedFileBadge('saved', name);
-          showToast(`✓ Nouveau fichier lié : ${name} (sauvegarde automatique active).`);
-        }
+        const res = await global.AppStorage.linkExistingBackupFile();
+        if (!res) return;
+        $('modal-link-file').classList.remove('open');
+        await loadJsonTextSmart(res.text, res.name);
+        updateLinkedFileBadge('saved', res.name);
+        showToast(`✓ Fichier lié : ${res.name} (sauvegarde automatique active).`);
       } catch (err) {
         if (err && err.name === 'AbortError') return;
-        alert('Impossible de lier le fichier : ' + (err && err.message ? err.message : err));
+        alert('Impossible d’ouvrir et lier ce fichier : ' + (err && err.message ? err.message : err));
       }
+    });
+
+    $('btn-link-create-new').addEventListener('click', async () => {
+      try {
+        const name = await global.AppStorage.linkNewBackupFile(state);
+        $('modal-link-file').classList.remove('open');
+        updateLinkedFileBadge('saved', name);
+        showToast(`✓ Nouveau fichier lié : ${name} (sauvegarde automatique active).`);
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        alert('Impossible de créer et lier le fichier : ' + (err && err.message ? err.message : err));
+      }
+    });
+
+    $('btn-link-unlink').addEventListener('click', () => {
+      global.AppStorage.unlinkBackupFile();
+      updateLinkedFileBadge();
+      $('modal-link-file').classList.remove('open');
+      showToast('Fichier local détaché.');
     });
 
     $('btn-export-session').addEventListener('click', async () => {
@@ -1415,19 +1435,43 @@
 
     $('suivi-student-search').addEventListener('input', () => renderSuiviStudentsGrid());
 
-    // Pastilles tactiles & observation en direct dans Suivi Rapide
+    // Pastilles tactiles, bouton Absent & observation en direct dans Suivi Rapide
     $('suivi-students-grid').addEventListener('click', (e) => {
-      const dot = e.target.closest('.suivi-dot');
-      if (!dot) return;
-      const card = dot.closest('.suivi-card');
+      const card = e.target.closest('.suivi-card');
       const cls = getActiveTechnoClass();
       if (!card || !cls) return;
       const st = cls.students.find((s) => s.id === card.dataset.stId);
       if (!st) return;
       global.AppSuivi.ensureSuiviFields(st);
+
+      const absBtn = e.target.closest('.suivi-abs-btn');
+      if (absBtn) {
+        if (global.AppSuivi.isSessionAbsent(st)) {
+          st.suiviSession = global.AppSuivi.createDefaultSession();
+        } else {
+          st.suiviSession = { participation: 0, implication: 0, comportement: 0, absent: true };
+        }
+        persist();
+        renderSuiviStudentsGrid();
+        return;
+      }
+
+      const dot = e.target.closest('.suivi-dot');
+      if (!dot) return;
       const field = dot.dataset.field;
       const val = parseInt(dot.dataset.val, 10) || 0;
-      st.suiviSession[field] = st.suiviSession[field] === val ? 0 : val;
+      const wasAbs = global.AppSuivi.isSessionAbsent(st);
+      if (wasAbs) {
+        st.suiviSession = global.AppSuivi.createDefaultSession();
+        st.suiviSession[field] = val;
+      } else {
+        st.suiviSession[field] = st.suiviSession[field] === val ? 0 : val;
+        if (!st.suiviSession.participation && !st.suiviSession.implication && !st.suiviSession.comportement) {
+          st.suiviSession.absent = true;
+        } else {
+          st.suiviSession.absent = false;
+        }
+      }
       persist();
       renderSuiviStudentsGrid();
     });
@@ -1449,12 +1493,12 @@
       const termCode = global.AppSuivi.sanitizeTerm(state.settings.period);
       const evalCount = global.AppSuivi.countEvaluatedInSession(cls);
       if (!evalCount) {
-        showToast('Aucune pastille renseignée sur cette séance.');
+        showToast('Tous les élèves sont marqués absents sur cette séance.');
         return;
       }
       if (
         !confirm(
-          `Archiver les pastilles de ${evalCount} élève(s) de ${cls.name} dans le bilan ${termCode} ?\n\nLes indicateurs des appréciations Technologie seront mis à jour automatiquement, puis les pastilles de la séance seront remises à zéro.`
+          `Archiver la séance pour ${evalCount} élève(s) présent(s) de ${cls.name} dans le bilan ${termCode} ?\n\nLes indicateurs des appréciations Technologie seront mis à jour automatiquement, puis les pastilles reviendront sur les valeurs par défaut (Normale / Normale / Absent).`
         )
       ) {
         return;
@@ -1477,13 +1521,16 @@
     $('btn-suivi-reset-dots').addEventListener('click', () => {
       const cls = getActiveTechnoClass();
       if (!cls) return;
-      const evalCount = global.AppSuivi.countEvaluatedInSession(cls);
-      if (!evalCount) return;
-      if (!confirm(`Remettre à zéro les pastilles de ${evalCount} élève(s) sans les archiver ? (Vos remarques sont conservées.)`)) return;
+      const modCount = global.AppSuivi.countModifiedInSession(cls);
+      if (!modCount) {
+        showToast('Toute la classe est déjà sur les valeurs par défaut (Normale / Normale / Absent).');
+        return;
+      }
+      if (!confirm(`Remettre ${modCount} élève(s) ajusté(s) sur les valeurs par défaut (Participation normale, Implication normale, Bavardages absent) sans archiver ?`)) return;
       global.AppSuivi.resetClassSessionDots(cls);
       persist();
       renderSuiviStudentsGrid();
-      showToast('Pastilles de la séance remises à zéro.');
+      showToast('Pastilles remises par défaut (Normale / Normale / Absent).');
     });
 
     // Cahier de bord : enregistrer / éditer / supprimer séance
@@ -1745,7 +1792,7 @@
           bavardages: 0,
           implication: 1,
           participation: 0,
-          suiviSession: { participation: 0, implication: 0, comportement: 0 },
+          suiviSession: global.AppSuivi.createDefaultSession(),
           termStats: {},
           evolution: 'stable',
           competence: '',
@@ -1992,6 +2039,8 @@
         bavardages: 0,
         implication: 1,
         participation: 0,
+        suiviSession: global.AppSuivi.createDefaultSession(),
+        termStats: {},
         evolution: 'stable',
         competence: '',
         extraNote: '',
@@ -3034,7 +3083,7 @@
             bavardages: 0,
             implication: 1,
             participation: 0,
-            suiviSession: { participation: 0, implication: 0, comportement: 0 },
+            suiviSession: global.AppSuivi.createDefaultSession(),
             termStats: {},
             evolution: 'stable',
             competence: '',
@@ -3233,9 +3282,16 @@
               bavardages: scSt.bavardages !== null ? scSt.bavardages : 0,
               implication: scSt.implication !== null ? scSt.implication : 1,
               participation: scSt.participation !== null ? scSt.participation : 0,
-              suiviSession: scSt.suiviSession
-                ? { ...scSt.suiviSession }
-                : { participation: 0, implication: 0, comportement: 0 },
+              suiviSession:
+              scSt.suiviSession &&
+              (scSt.suiviSession.participation || scSt.suiviSession.implication || scSt.suiviSession.comportement)
+                ? {
+                    participation: scSt.suiviSession.participation || 2,
+                    implication: scSt.suiviSession.implication || 2,
+                    comportement: scSt.suiviSession.comportement || 3,
+                    absent: false,
+                  }
+                : global.AppSuivi.createDefaultSession(),
               termStats: scSt.termStats && typeof scSt.termStats === 'object' ? { ...scSt.termStats } : {},
               evolution: 'stable',
               competence: '',

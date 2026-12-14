@@ -35,16 +35,23 @@
       ...cls,
       sessions: Array.isArray(cls.sessions) ? cls.sessions : [],
       students: Array.isArray(cls.students)
-        ? cls.students.map((st) => ({
-            ...st,
-            participation: Number(st.participation) || 0,
-            suiviSession: {
-              participation: Number(st.suiviSession && st.suiviSession.participation) || 0,
-              implication: Number(st.suiviSession && st.suiviSession.implication) || 0,
-              comportement: Number(st.suiviSession && st.suiviSession.comportement) || 0,
-            },
-            termStats: st.termStats && typeof st.termStats === 'object' ? st.termStats : {},
-          }))
+        ? cls.students.map((st) => {
+            const rawS = st.suiviSession && typeof st.suiviSession === 'object' ? st.suiviSession : null;
+            const p = Number(rawS && rawS.participation) || 0;
+            const imp = Number(rawS && rawS.implication) || 0;
+            const comp = Number(rawS && rawS.comportement) || 0;
+            const absent = Boolean(rawS && rawS.absent);
+            const normalizedSession =
+              !absent && p === 0 && imp === 0 && comp === 0
+                ? { participation: 2, implication: 2, comportement: 3, absent: false }
+                : { participation: p, implication: imp, comportement: comp, absent };
+            return {
+              ...st,
+              participation: Number(st.participation) || 0,
+              suiviSession: normalizedSession,
+              termStats: st.termStats && typeof st.termStats === 'object' ? st.termStats : {},
+            };
+          })
         : [],
     }));
   }
@@ -304,13 +311,12 @@
     if (!supportsFileLink()) {
       throw new Error('Votre navigateur ne supporte pas la liaison directe de fichier (utilisez Edge ou Chrome, ou cliquez sur « Sauvegarder »).');
     }
-    const year = new Date().getFullYear();
     const handle = await global.showSaveFilePicker({
-      suggestedName: `suivi-et-appreciations-${year}.json`,
+      suggestedName: 'suivi-et-appreciations.json',
       types: [{ description: 'Sauvegarde JSON locale', accept: { 'application/json': ['.json'] } }],
     });
     linkedFileHandle = handle;
-    linkedFileName = handle.name || 'sauvegarde.json';
+    linkedFileName = handle.name || 'suivi-et-appreciations.json';
     await writeLinkedBackupFile(state);
     return linkedFileName;
   }
@@ -328,15 +334,14 @@
     const file = await handle.getFile();
     const text = await file.text();
     linkedFileHandle = handle;
-    linkedFileName = handle.name || file.name || 'sauvegarde.json';
+    linkedFileName = handle.name || file.name || 'suivi-et-appreciations.json';
     return { name: linkedFileName, text };
   }
 
   function exportSessionJson(state) {
     const json = JSON.stringify(state, null, 2);
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-    const dateStr = new Date().toISOString().slice(0, 10);
-    downloadBlob(blob, `suivi-et-appreciations-${dateStr}.json`);
+    downloadBlob(blob, 'suivi-et-appreciations.json');
   }
 
   function parseSessionJson(text) {
