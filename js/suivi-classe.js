@@ -59,13 +59,15 @@
       const imp = sanitizeLevel(student.suiviSession.implication);
       const comp = sanitizeLevel(student.suiviSession.comportement);
       const absent = Boolean(student.suiviSession.absent);
-      if (!absent && p === 0 && imp === 0 && comp === 0) {
-        student.suiviSession = createDefaultSession();
+      if (absent) {
+        student.suiviSession = { participation: 0, implication: 0, comportement: 0, absent: true };
       } else {
-        student.suiviSession.participation = p;
-        student.suiviSession.implication = imp;
-        student.suiviSession.comportement = comp;
-        student.suiviSession.absent = absent;
+        student.suiviSession = {
+          participation: p || 2,
+          implication: imp || 2,
+          comportement: comp || 3,
+          absent: false,
+        };
       }
     }
     if (!student.termStats || typeof student.termStats !== 'object') {

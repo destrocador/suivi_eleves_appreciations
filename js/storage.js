@@ -41,10 +41,14 @@
             const imp = Number(rawS && rawS.implication) || 0;
             const comp = Number(rawS && rawS.comportement) || 0;
             const absent = Boolean(rawS && rawS.absent);
-            const normalizedSession =
-              !absent && p === 0 && imp === 0 && comp === 0
-                ? { participation: 2, implication: 2, comportement: 3, absent: false }
-                : { participation: p, implication: imp, comportement: comp, absent };
+            const normalizedSession = absent
+              ? { participation: 0, implication: 0, comportement: 0, absent: true }
+              : {
+                  participation: p || 2,
+                  implication: imp || 2,
+                  comportement: comp || 3,
+                  absent: false,
+                };
             return {
               ...st,
               participation: Number(st.participation) || 0,
